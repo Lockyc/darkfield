@@ -65,6 +65,16 @@ final class FramingTests: XCTestCase {
         XCTAssertEqual(f.crop, settled)
     }
 
+    func testLookingAwayHoldsTheZoom() {
+        var f = Framing()
+        run(&f, centred, seconds: 12)
+        let settled = f.crop
+        // A turned head's box is narrower than the face-on one.
+        let turned = CGRect(x: 0.47, y: 0.3, width: 0.06, height: 0.15)
+        for _ in 0..<(5 * 30) { f.step(subject: turned, frontal: false, tightness: 0.5, sourceAspect: wide, dt: 1.0 / 30) }
+        XCTAssertEqual(f.crop, settled)
+    }
+
     func testSustainedMoveIsFollowed() {
         var f = Framing()
         run(&f, centred, seconds: 12)

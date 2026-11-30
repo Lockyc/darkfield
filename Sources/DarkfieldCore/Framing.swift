@@ -15,6 +15,11 @@ public struct Framing {
     private var current: (cx: CGFloat, cy: CGFloat, w: CGFloat)?
     /// How long the target has been continuously outside the dead zone.
     private var outsideFor: TimeInterval = 0
+    /// The width of the last face seen facing the camera. A turned or lowered face's box is
+    /// narrower than the head it belongs to, so sizing from it would zoom in on every glance away.
+    private var frontalWidth: CGFloat?
+    /// Whether the last `step` replaced the goal, so the caller can log each retarget.
+    public private(set) var retargeted = false
 
     static let halfLife: TimeInterval = 1.2
     static let dwell: TimeInterval = 1.0
@@ -36,19 +41,31 @@ public struct Framing {
     public init() {}
 
     @discardableResult
-    public mutating func step(subject: CGRect?, tightness: Double, sourceAspect: CGFloat, dt: TimeInterval) -> CGRect {
+    /// `frontal` says the subject faces the camera. A turned subject still steers the position,
+    /// but the framing keeps the size of the last frontal face.
+    public mutating func step(subject: CGRect?, frontal: Bool = true, tightness: Double, sourceAspect: CGFloat, dt: TimeInterval) -> CGRect {
         // Normalized crop height per unit of normalized width, for a 16:9 crop in source pixels.
         let hPerW = sourceAspect / Self.outputAspect
         let maxW = min(1, 1 / hPerW)
-        let target = Self.target(subject: subject, tightness: tightness, hPerW: hPerW, maxW: maxW)
+        var sized = subject
+        if let s = subject {
+            if frontal {
+                frontalWidth = s.width
+            } else if let w = frontalWidth {
+                sized = CGRect(x: s.midX - w / 2, y: s.minY, width: w, height: s.height)
+            }
+        }
+        let target = Self.target(subject: sized, tightness: tightness, hPerW: hPerW, maxW: maxW)
 
+        retargeted = false
         if let g = goal {
             let moved = abs(target.cx - g.cx) > Self.deadZoneCentre * g.w || abs(target.cy - g.cy) > Self.deadZoneCentre * g.w
             let resized = abs(target.w - g.w) > Self.deadZoneWidth * g.w
             outsideFor = moved || resized ? outsideFor + dt : 0
-            if outsideFor >= Self.dwell { goal = target; outsideFor = 0 }
+            if outsideFor >= Self.dwell { goal = target; outsideFor = 0; retargeted = true }
         } else {
             goal = target
+            retargeted = true
         }
         let g = goal!
         var c = current ?? (cx: 0.5, cy: 0.5, w: maxW)

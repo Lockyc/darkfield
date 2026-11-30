@@ -45,8 +45,11 @@ final class CameraProcessor {
         if !requests.isEmpty { try? VNImageRequestHandler(cvPixelBuffer: pixels).perform(requests) }
 
         let face = settings.framing ? Self.largestFace(faces.results) : nil
-        let crop = framing.step(subject: face, tightness: settings.framingTightness,
+        let crop = framing.step(subject: face?.rect, frontal: face?.frontal ?? true, tightness: settings.framingTightness,
                                 sourceAspect: extent.width / extent.height, dt: dt)
+        if framing.retargeted {
+            CameraController.log.info("framing retarget: face \(String(describing: face?.rect), privacy: .public) yaw \(face?.yaw ?? .nan, privacy: .public) pitch \(face?.pitch ?? .nan, privacy: .public) frontal \(face?.frontal ?? true, privacy: .public) → crop width \(crop.width, privacy: .public)")
+        }
         // The crop in Core Image's bottom-left pixel space.
         let r = CGRect(x: crop.minX * extent.width, y: (1 - crop.maxY) * extent.height,
                        width: crop.width * extent.width, height: crop.height * extent.height)
@@ -75,10 +78,17 @@ final class CameraProcessor {
         return Self.sampleBuffer(out, time: time)
     }
 
-    /// Largest face, flipped from Vision's bottom-left origin to `Framing`'s top-left.
-    private static func largestFace(_ results: [VNFaceObservation]?) -> CGRect? {
-        guard let b = results?.max(by: { $0.boundingBox.width < $1.boundingBox.width })?.boundingBox else { return nil }
-        return CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height)
+    /// A face turned or tilted past this many radians is not frontal: its box no longer measures
+    /// the head, so `Framing` holds the zoom.
+    private static let frontalLimit = 0.35
+
+    /// Largest face, flipped from Vision's bottom-left origin to `Framing`'s top-left, with its pose.
+    private static func largestFace(_ results: [VNFaceObservation]?) -> (rect: CGRect, yaw: Double, pitch: Double, frontal: Bool)? {
+        guard let o = results?.max(by: { $0.boundingBox.width < $1.boundingBox.width }) else { return nil }
+        let b = o.boundingBox
+        let yaw = o.yaw?.doubleValue ?? 0, pitch = o.pitch?.doubleValue ?? 0
+        return (CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height), yaw, pitch,
+                abs(yaw) <= frontalLimit && abs(pitch) <= frontalLimit)
     }
 
     /// This frame's person mask, smoothed by `MaskSmoother`, scaled to the source.
