@@ -99,6 +99,7 @@ Swift package using AppKit and ScreenCaptureKit, for macOS 14+. What's next:
   `method developer-id`, `signingStyle automatic`. The export's `embedded.provisionprofile` is
   the profile. A plain archive fails: development signing needs a registered device and the team
   has none.
+- Every release reads `docs/release-queue.md` first and runs each entry it makes due.
 - Branches: `main` + `dev`. Work lands on `dev`. A release fast-forwards `main` from `dev`
   (`git merge --ff-only dev`). Docs-only changes may land on `main` and are forward-merged into
   `dev` immediately.
