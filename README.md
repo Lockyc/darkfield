@@ -54,6 +54,8 @@ just gate       # installer lint, build, tests
 just install    # build, notarize, install to /Applications and launch
 ```
 
+`just install` notarizes, so it needs `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID` set.
+
 Architecture, conventions and the release process: [CLAUDE.md](CLAUDE.md).
 
 ## License
