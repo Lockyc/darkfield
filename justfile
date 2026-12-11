@@ -108,7 +108,7 @@ install: notary-env bundle
     rm -rf /Applications/darkfield.app
     cp -R {{app}} /Applications/darkfield.app
     # the commit this build came from: lets a later release (lockstep.sh) tell whether it is newer before replacing it
-    xattr -w com.lockyc.build-commit "$(git rev-parse HEAD)$(git status --porcelain | grep -q . && echo -dirty)" /Applications/darkfield.app
+    xattr -w com.lockyc.build-commit "$(git rev-parse HEAD)$([ -n "$(git status --porcelain)" ] && echo -dirty)" /Applications/darkfield.app
     just launch /Applications/darkfield.app
 
 # Fails before building unless the Developer ID identity and notary credentials are exported.
