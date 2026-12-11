@@ -121,8 +121,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case Self.fitWindowID:
             let p = ScreenSpace.toCG(NSEvent.mouseLocation, primaryHeight: NSScreen.screens.first?.frame.height ?? 0)
             Task {
-                guard let w = await captures.window(at: p), w.owningApplication?.processID != ProcessInfo.processInfo.processIdentifier,
-                      WindowFitter.fit(w, margin: settings.margin) else { return NSSound.beep() }
+                guard let w = await captures.window(at: p) else {
+                    Log.capture.info("fit refused: no window under the pointer")
+                    return NSSound.beep()
+                }
+                guard w.owningApplication?.processID != ProcessInfo.processInfo.processIdentifier else {
+                    Log.capture.info("fit refused: darkfield's own window")
+                    return NSSound.beep()
+                }
+                if let refused = WindowFitter.fit(w, margin: settings.margin) {
+                    Log.capture.info("fit refused for window \(w.windowID): \(refused, privacy: .public)")
+                    return NSSound.beep()
+                }
+                Log.capture.info("fit window \(w.windowID)")
             }
         case Self.pointerToggleID:
             model.settings.pointerEnabled.toggle()

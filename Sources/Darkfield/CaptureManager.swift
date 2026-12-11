@@ -77,7 +77,7 @@ final class CaptureManager {
     /// The topmost window under `p` (CG global), when it is an app's normal window. nil when there
     /// is none (the desktop, or a panel, toolbar or darkfield's preview is on top).
     func window(at p: CGPoint) async -> SCWindow? {
-        guard let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true) else { return nil }
+        guard let content = await Self.content(excludingDesktop: true, onScreenOnly: true) else { return nil }
         let order = Dictionary(uniqueKeysWithValues: visibleWindows().enumerated().map { ($1.id, $0) })
         let under = content.windows.filter { order[$0.windowID] != nil && $0.frame.contains(p) }
         guard let top = under.min(by: { order[$0.windowID]! < order[$1.windowID]! }),
@@ -87,7 +87,7 @@ final class CaptureManager {
 
     /// Windows that can be shared from the panel: on-screen, normal-layer, not darkfield's own.
     func shareableWindows() async -> [SCWindow] {
-        guard let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true) else { return [] }
+        guard let content = await Self.content(excludingDesktop: true, onScreenOnly: true) else { return [] }
         let me = ProcessInfo.processInfo.processIdentifier
         return content.windows.filter {
             $0.windowLayer == 0 && $0.owningApplication != nil && $0.owningApplication?.processID != me
@@ -99,16 +99,20 @@ final class CaptureManager {
     func toggle(_ id: CGWindowID, ownerPID: pid_t) -> ToggleResult {
         let result = set.toggle(id, ownerPID: ownerPID, selfPID: ProcessInfo.processInfo.processIdentifier)
         switch result {
-        case .removed: unshared(id)
+        case .removed:
+            Log.capture.info("unshared window \(id)")
+            unshared(id)
         case .added:
+            Log.capture.info("shared window \(id)")
             onShared?()
             Task { await poll() }
-        case .refusedOwnWindow: break
+        case .refusedOwnWindow: Log.capture.info("refused sharing darkfield's own window \(id)")
         }
         return result
     }
 
     func remove(_ id: CGWindowID) {
+        Log.capture.info("unshared window \(id)")
         set.remove(id)
         unshared(id)
     }
@@ -130,13 +134,24 @@ final class CaptureManager {
         availability[id] = nil
     }
 
+    /// The windows on screen, or nil, logged, when ScreenCaptureKit won't list them.
+    private static func content(excludingDesktop: Bool, onScreenOnly: Bool) async -> SCShareableContent? {
+        do {
+            return try await SCShareableContent.excludingDesktopWindows(excludingDesktop,
+                                                                       onScreenWindowsOnly: onScreenOnly)
+        } catch {
+            Log.capture.error("window list unreadable: \(String(describing: error), privacy: .public)")
+            return nil
+        }
+    }
+
     private func poll() async {
         guard !polling else { return }
         polling = true
         lastPoll = Date()
         defer { polling = false }
         let snapshot = set.generation
-        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false) else { return }
+        guard let content = await Self.content(excludingDesktop: false, onScreenOnly: false) else { return }
         let byID = Dictionary(content.windows.map { ($0.windowID, $0) }, uniquingKeysWith: { a, _ in a })
 
         set.prune(present: Set(byID.keys), snapshot: snapshot)

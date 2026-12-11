@@ -72,6 +72,7 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
             try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
             try await stream.startCapture()
         } catch {
+            Log.capture.error("window \(self.windowID) capture didn't start: \(String(describing: error), privacy: .public)")
             onEvent(.stopped)
         }
     }
@@ -111,6 +112,7 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
+        Log.capture.error("window \(self.windowID) capture stopped: \(String(describing: error), privacy: .public)")
         let onEvent = onEvent
         Task { @MainActor in onEvent(.stopped) }
     }

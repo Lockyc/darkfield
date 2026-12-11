@@ -7,13 +7,15 @@ import ScreenCaptureKit
 /// (`Layout.unscaledFrame`). Needs the Accessibility grant; the first press without it asks.
 @MainActor
 enum WindowFitter {
-    /// false when there's nothing to resize or darkfield isn't trusted; the caller beeps.
-    static func fit(_ window: SCWindow, margin: CGFloat) -> Bool {
+    /// Why the window wasn't resized, or nil when it was; the caller beeps on a reason.
+    static func fit(_ window: SCWindow, margin: CGFloat) -> String? {
         let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        guard AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary),
-              let pid = window.owningApplication?.processID,
-              let ax = element(for: window, pid: pid),
-              let screen = WindowCapture.screen(for: window.frame) else { return false }
+        guard AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary) else {
+            return "darkfield lacks the Accessibility grant"
+        }
+        guard let pid = window.owningApplication?.processID else { return "the window has no owning app" }
+        guard let ax = element(for: window, pid: pid) else { return "the app's Accessibility tree has no matching window" }
+        guard let screen = WindowCapture.screen(for: window.frame) else { return "the window is on no screen" }
         let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
         let visible = ScreenSpace.toCG(screen.visibleFrame, primaryHeight: primaryHeight)
         let target = Layout.unscaledFrame(for: window.frame, margin: margin, visible: visible)
@@ -22,7 +24,7 @@ enum WindowFitter {
         set(ax, kAXSizeAttribute, target.size)
         set(ax, kAXPositionAttribute, target.origin)
         set(ax, kAXSizeAttribute, target.size)
-        return true
+        return nil
     }
 
     /// The owning app's Accessibility window whose frame is `window`'s (both CG global).

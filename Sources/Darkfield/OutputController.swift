@@ -48,6 +48,7 @@ final class OutputController {
         }
         let center = DistributedNotificationCenter.default()
         center.addObserver(forName: Self.pickerWillOpen, object: nil, queue: .main) { [weak self] _ in
+            Log.output.info("share picker opening")
             MainActor.assumeIsolated { self?.showForPicking() }
             // The next turn of the run loop, once the window server has the move.
             DispatchQueue.main.async {
@@ -56,6 +57,7 @@ final class OutputController {
             }
         }
         center.addObserver(forName: Self.pickerDidClose, object: nil, queue: .main) { [weak self] _ in
+            Log.output.info("share picker closed")
             MainActor.assumeIsolated { self?.endPicking() }
         }
     }
@@ -77,6 +79,7 @@ final class OutputController {
         }
         pickingExpiry?.invalidate()
         pickingExpiry = Timer.scheduledTimer(withTimeInterval: Self.pickingTimeout, repeats: false) { [weak self] _ in
+            Log.output.info("share picker never announced its close; parking the window")
             MainActor.assumeIsolated { self?.endPicking() }
         }
     }
@@ -255,6 +258,7 @@ final class OutputController {
     }
 
     private func fallBack(_ id: CGDirectDisplayID) {
+        Log.output.error("projector display \(id) fell back to Meeting: \(String(describing: Self.target(id)), privacy: .public)")
         closeProjector()
         current = .meeting
         showShare()

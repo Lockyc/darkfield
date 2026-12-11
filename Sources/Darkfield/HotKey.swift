@@ -31,8 +31,11 @@ final class HotKeys {
         guard let spec else { return true }
         var ref: EventHotKeyRef?
         let hk = EventHotKeyID(signature: OSType(0x5052_5321), id: id) // 'PRS!'
-        guard RegisterEventHotKey(spec.keyCode, spec.modifiers, hk, GetApplicationEventTarget(), 0, &ref) == noErr,
-              let ref else { return false }
+        let status = RegisterEventHotKey(spec.keyCode, spec.modifiers, hk, GetApplicationEventTarget(), 0, &ref)
+        guard status == noErr, let ref else {
+            Log.output.error("hotkey \(id) (key \(spec.keyCode), modifiers \(spec.modifiers)) refused: OSStatus \(status)")
+            return false
+        }
         refs[id] = ref
         return true
     }

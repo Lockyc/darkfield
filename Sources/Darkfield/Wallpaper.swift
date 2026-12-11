@@ -20,6 +20,8 @@ final class Wallpaper {
     /// The wallpaper window `surface` came from.
     private var surfaceWindow: CGWindowID?
     private var live = false
+    /// The display whose missing wallpaper window was last logged.
+    private var missingOn: CGDirectDisplayID?
 
     /// Called with each fresh shareable-content snapshot; (re)targets the wallpaper window when the
     /// source or the system's wallpaper window changes, and streams it only while `live`.
@@ -30,6 +32,7 @@ final class Wallpaper {
                 self.source = source
                 stopCapture()
                 image = NSImage(contentsOf: url)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+                if image == nil { Log.capture.error("wallpaper image unreadable; the background stays black") }
                 surface = nil
                 surfaceWindow = nil
                 onChange?()
@@ -41,7 +44,15 @@ final class Wallpaper {
         guard let window = content.windows.first(where: {
             $0.owningApplication?.bundleIdentifier == "com.apple.WindowManager" && $0.title == "Wallpaper"
                 && $0.isOnScreen && $0.frame == bounds
-        }) else { return }
+        }) else {
+            // Once per display, since every window-list poll asks again.
+            if missingOn != display {
+                missingOn = display
+                Log.capture.error("no wallpaper window on display \(display); the background stays as it was")
+            }
+            return
+        }
+        missingOn = nil
         let streaming = self.source == source && capture?.windowID == window.windowID
         let haveFrame = self.source == source && surfaceWindow == window.windowID && surface != nil
         if !live, haveFrame {
