@@ -113,7 +113,7 @@ final class OutputController {
             current = .meeting
             showShare()
         case .projector(let id):
-            guard let screen = Self.screen(for: id), CGDisplayIsInMirrorSet(id) == 0 else {
+            guard Self.target(id) == .usable, let screen = Self.screen(for: id) else {
                 fallBack(id)
                 return
             }
@@ -247,7 +247,7 @@ final class OutputController {
     private func screensChanged() {
         if current == .meeting && pickingExpiry == nil { parkShare() }
         guard case .projector(let id) = current else { return }
-        if let screen = Self.screen(for: id), CGDisplayIsInMirrorSet(id) == 0 {
+        if Self.target(id) == .usable, let screen = Self.screen(for: id) {
             projectorWindow?.setFrame(screen.frame, display: true)
         } else {
             fallBack(id)
@@ -259,9 +259,13 @@ final class OutputController {
         current = .meeting
         showShare()
         autoShowPreview()
-        onFallback?(CGDisplayIsInMirrorSet(id) != 0 && Self.screen(for: id) != nil
-            ? "Displays are mirrored — showing the Meeting window. Set them to extended to project."
-            : "Projector disconnected — showing the Meeting window")
+        onFallback?(Self.target(id).fallbackNotice ?? ProjectorTarget.disconnected.fallbackNotice!)
+    }
+
+    /// Whether display `id` can take the projector output now (`ProjectorTarget`).
+    static func target(_ id: CGDirectDisplayID) -> ProjectorTarget {
+        ProjectorTarget(connected: screen(for: id) != nil, mirrored: CGDisplayIsInMirrorSet(id) != 0,
+                        isMain: id == CGMainDisplayID())
     }
 
     static func screen(for id: CGDirectDisplayID) -> NSScreen? {

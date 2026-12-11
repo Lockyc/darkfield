@@ -58,8 +58,8 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// External displays a projector output can target: every screen but the one with the menu bar.
-    var projectorDisplays: [Display] { displays.filter { $0.id != CGMainDisplayID() } }
+    /// The displays a projector output can target (`ProjectorTarget`).
+    var projectorDisplays: [Display] { displays.filter { OutputController.target($0.id) == .usable } }
 
     func refreshRows() {
         canCapture = CGPreflightScreenCaptureAccess()
