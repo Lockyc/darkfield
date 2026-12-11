@@ -62,9 +62,15 @@ final class CameraSource {
         runningID = id
         let session = session
         sessionQueue.async { [weak self] in
-            guard let device = Self.devices().first(where: { $0.uniqueID == id }),
-                  let input = try? AVCaptureDeviceInput(device: device) else {
-                CameraController.log.error("capture: can't open camera")
+            let device: AVCaptureDevice, input: AVCaptureDeviceInput
+            do {
+                guard let found = Self.devices().first(where: { $0.uniqueID == id }) else {
+                    throw CocoaError(.fileNoSuchFile)
+                }
+                device = found
+                input = try AVCaptureDeviceInput(device: found)
+            } catch {
+                CameraController.log.error("capture: can't open camera \(id, privacy: .public): \(String(describing: error), privacy: .public)")
                 Task { @MainActor in
                     if self?.runningID == id { self?.runningID = nil }
                 }

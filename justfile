@@ -9,11 +9,17 @@ default:
 test:
     swift test
 
-# Pre-merge gate: lint the installer, build everything, run the tests
+# Pre-merge gate: lint the installer, check log privacy, build everything, run the tests
 gate:
     shellcheck install.sh
+    @{{ just_executable() }} _log-privacy
     swift build
     swift test
+
+# The system log shows an error or string as <private> unless marked: fail on one left unmarked
+[private]
+_log-privacy:
+    @! rg -n --pcre2 '\.(info|error|fault|debug|notice|warning)\(.*\\\((error|[\w.?]+\.localizedDescription|String\(describing: [^()]*(\([^()]*\))?\))\)' Sources || { echo "a log line interpolates an error without privacy: (add privacy: .public, or .private for personal data)"; exit 1; }
 
 app := "build/darkfield.app"
 info_plist := "Support/Info.plist"

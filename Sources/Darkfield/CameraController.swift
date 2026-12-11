@@ -50,7 +50,7 @@ final class CameraController: ObservableObject {
         status = demand.status(preferred: settings.preferred, connected: cameras)
         let use = demand.source(preferred: settings.preferred, connected: cameras)
         let run = use != nil
-        Self.log.info("reconcile run=\(run) camera=\(use?.name ?? "none") client=\(self.demand.clientStreaming) preview=\(self.demand.preview) panelOpen=\(self.demand.panelOpen) cameras=\(self.cameras.count)")
+        Self.log.info("reconcile run=\(run) camera=\(use?.name ?? "none", privacy: .public) client=\(self.demand.clientStreaming) preview=\(self.demand.preview) panelOpen=\(self.demand.panelOpen) cameras=\(self.cameras.count)")
         if run, permission == .notDetermined {
             AVCaptureDevice.requestAccess(for: .video) { [weak self] _ in
                 Task { @MainActor [weak self] in self?.reconcile() }

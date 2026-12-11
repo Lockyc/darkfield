@@ -17,7 +17,9 @@ final class Provider: NSObject, CMIOExtensionProviderSource {
         super.init()
         provider = CMIOExtensionProvider(source: self, clientQueue: nil)
         device = Device()
-        do { try provider.addDevice(device.device) } catch { log.fault("addDevice failed: \(error)") }
+        do { try provider.addDevice(device.device) } catch {
+            log.fault("addDevice failed: \(String(describing: error), privacy: .public)")
+        }
     }
 
     func connect(to client: CMIOExtensionClient) throws {}
@@ -62,7 +64,7 @@ final class Device: NSObject, CMIOExtensionDeviceSource {
             try device.addStream(source.stream)
             try device.addStream(sink.stream)
         } catch {
-            log.fault("addStream failed: \(error)")
+            log.fault("addStream failed: \(String(describing: error), privacy: .public)")
         }
     }
 

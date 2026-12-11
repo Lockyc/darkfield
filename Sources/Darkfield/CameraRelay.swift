@@ -83,12 +83,12 @@ final class CameraRelay: NSObject, ObservableObject {
         switch action {
         case .none:
             if event == .unseenTimeout, state == .needsRestart {
-                CameraController.log.error("relay: device not visible after reactivating \(version)")
+                CameraController.log.error("relay: device not visible after reactivating \(version, privacy: .public)")
             }
         case .relaunch:
             Self.relaunch("to see extension \(version)")
         case .deactivate:
-            CameraController.log.error("relay: device not visible after relaunching for \(version); reactivating")
+            CameraController.log.error("relay: device not visible after relaunching for \(version, privacy: .public); reactivating")
             let request = OSSystemExtensionRequest.deactivationRequest(forExtensionWithIdentifier: Self.extensionID, queue: .main)
             request.delegate = self
             OSSystemExtensionManager.shared.submitRequest(request)
@@ -103,7 +103,7 @@ final class CameraRelay: NSObject, ObservableObject {
     }
 
     private static func relaunch(_ reason: String) {
-        CameraController.log.info("relay: relaunching \(reason)")
+        CameraController.log.info("relay: relaunching \(reason, privacy: .public)")
         let reopen = Process()
         reopen.executableURL = URL(fileURLWithPath: "/bin/sh")
         reopen.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
@@ -215,7 +215,7 @@ extension CameraRelay: OSSystemExtensionRequestDelegate {
 
     nonisolated func request(_ request: OSSystemExtensionRequest, didFailWithError error: Error) {
         MainActor.assumeIsolated {
-            CameraController.log.error("relay: activation failed: \(error.localizedDescription)")
+            CameraController.log.error("relay: activation failed: \(String(describing: error), privacy: .public)")
             feed(.failed(error.localizedDescription))
         }
     }
